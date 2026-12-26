@@ -1,0 +1,86 @@
+name: FruityClient CS+ Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fruityclient-csplus
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout FruityClient build configuration
+        uses: actions/checkout@v4
+
+      - name: Checkout CS Launcher Plus source
+        run: |
+          git clone --depth 1 --recurse-submodules https://github.com/craftstudioteam/CS-LAUNCHER-PLUS.git source
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download upstream Java 8 runtime
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: source/app_pojavlauncher/src/main/assets/components/jre
+          workflow_conclusion: completed
+          repo: AngelAuraMC/angelauramc-openjdk-build
+          branch: buildjre8
+          name: jre8-pojav
+
+      - name: Apply FruityClient branding
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("source")
+          replacements = {
+              "CS Launcher Plus": "FruityClient",
+              "CSLauncherV2": "FruityClient",
+              "com.cslaucher.plus": "com.fruityclient.launcher",
+          }
+          for path in root.rglob("*"):
+              if not path.is_file() or ".git" in path.parts:
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              updated = text
+              for old, new in replacements.items():
+                  updated = updated.replace(old, new)
+              if updated != text:
+                  path.write_text(updated, encoding="utf-8")
+          PY
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.1'
+          validate-wrappers: false
+
+      - name: Prepare sources and build debug APK
+        working-directory: source
+        run: |
+          chmod +x gradlew
+          ./scripts/languagelist_updater.sh
+          ./gradlew :app_pojavlauncher:assembleDebug --no-daemon
+          mkdir -p out
+          cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/FruityClient-debug.apk
+
+      - name: Upload FruityClient APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FruityClient-debug
+          path: source/out/FruityClient-debug.apk
+          if-no-files-found: error
+          retention-days: 14
