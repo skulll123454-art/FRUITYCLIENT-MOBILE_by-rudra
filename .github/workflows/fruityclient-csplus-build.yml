@@ -72,7 +72,7 @@ jobs:
         working-directory: source
         run: |
           chmod +x gradlew
-          ./scripts/languagelist_updater.sh
+          bash ./scripts/languagelist_updater.sh
           ./gradlew :app_pojavlauncher:assembleDebug --no-daemon
           mkdir -p out
           cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/FruityClient-debug.apk
