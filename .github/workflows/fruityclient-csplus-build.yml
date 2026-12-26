@@ -68,6 +68,11 @@ jobs:
           gradle-version: '9.6.1'
           validate-wrappers: false
 
+      - name: Disable optional Firebase config plugin for standalone build
+        working-directory: source
+        run: |
+          sed -i "/id 'com.google.gms.google-services'/d" app_pojavlauncher/build.gradle
+
       - name: Prepare sources and build debug APK
         working-directory: source
         run: |
